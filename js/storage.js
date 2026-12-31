@@ -2,7 +2,8 @@ const KEYS = {
   FAVORITES: 'reelai_favorites_v1',
   HISTORY: 'reelai_history_v1',
   CUSTOM_DRAMAS: 'reelai_custom_dramas_v1',
-  SETTINGS: 'reelai_settings_v1'
+  SETTINGS: 'reelai_settings_v1',
+  DRAMA_CACHE: 'reelai_drama_cache_v1'
 };
 
 function readJSON(key, fallback) {
@@ -56,17 +57,23 @@ export function getHistoryList() {
   return Object.values(getHistory()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 }
 
-export function saveWatchProgress(drama, epIndex, currentTime, duration) {
+export function saveWatchProgress(drama, epIndex, currentTime, duration, lineIndex = 0) {
   if (!drama || !drama.id) return;
   const history = getHistory();
+  const prev = history[drama.id];
+  const watchedSet = new Set(Array.isArray(prev?.watchedEps) ? prev.watchedEps : []);
+  watchedSet.add(epIndex);
+
   history[drama.id] = {
     drama,
     epIndex,
+    lineIndex,
+    watchedEps: Array.from(watchedSet),
     currentTime: Math.max(0, Math.floor(currentTime || 0)),
     duration: Math.max(0, Math.floor(duration || 0)),
     updatedAt: Date.now()
   };
-  // Keep latest 60 dramas
+
   const entries = Object.entries(history)
     .sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0))
     .slice(0, 60);
@@ -79,6 +86,21 @@ export function getDramaProgress(dramaId) {
 
 export function clearHistory() {
   writeJSON(KEYS.HISTORY, {});
+}
+
+export function cacheDramaSnapshot(drama) {
+  if (!drama || !drama.id) return;
+  const cache = readJSON(KEYS.DRAMA_CACHE, {});
+  cache[drama.id] = { drama, cachedAt: Date.now() };
+  const trimmed = Object.entries(cache)
+    .sort((a, b) => (b[1].cachedAt || 0) - (a[1].cachedAt || 0))
+    .slice(0, 40);
+  writeJSON(KEYS.DRAMA_CACHE, Object.fromEntries(trimmed));
+}
+
+export function getCachedDrama(dramaId) {
+  const cache = readJSON(KEYS.DRAMA_CACHE, {});
+  return cache[dramaId]?.drama || null;
 }
 
 export function getCustomDramas() {
@@ -123,7 +145,7 @@ export function exportAllData() {
   return JSON.stringify(
     {
       app: 'reelai-pwa',
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       favorites: getFavorites(),
       history: getHistory(),

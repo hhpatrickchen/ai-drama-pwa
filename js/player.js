@@ -6,7 +6,7 @@ import {
   toggleFavorite,
   updateSettings
 } from './storage.js';
-import { resolveArchiveMp4 } from './search-engine.js';
+import { resolveArchiveMp4, resolvePeerTubeStream } from './search-engine.js';
 
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2];
 
@@ -17,14 +17,98 @@ function formatClock(sec) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+export async function resolvePlayableEpisode(ep) {
+  if (!ep) throw new Error('無可播放的集數');
+
+  if (ep.type === 'peertube' && ep.peerHost && ep.peerUuid) {
+    try {
+      const resolved = await resolvePeerTubeStream(ep.peerHost, ep.peerUuid);
+      return {
+        mode: resolved.type === 'hls' ? 'hls' : 'mp4',
+        src: resolved.src,
+        adFree: true
+      };
+    } catch {
+      return {
+        mode: 'iframe',
+        src: ep.embedFallback || ep.src,
+        adFree: true
+      };
+    }
+  }
+
+  if (ep.type === 'archive' && ep.archiveId) {
+    const mp4Url = await resolveArchiveMp4(ep.archiveId);
+    return {
+      mode: 'mp4',
+      src: mp4Url,
+      adFree: true
+    };
+  }
+
+  if (ep.type === 'youtube' || ep.type === 'dailymotion' || ep.type === 'iframe') {
+    return {
+      mode: 'iframe',
+      src: ep.src,
+      adFree: ep.type === 'iframe'
+    };
+  }
+
+  const isHls = ep.type === 'hls' || String(ep.src || '').toLowerCase().includes('.m3u8');
+  return {
+    mode: isHls ? 'hls' : 'mp4',
+    src: ep.src,
+    adFree: true
+  };
+}
+
+export function attachNativeVideoSource(videoEl, hlsRef, mode, streamUrl, { resumeTime = 0, playbackRate = 1, autoPlay = true } = {}) {
+  if (hlsRef.current) {
+    hlsRef.current.destroy();
+    hlsRef.current = null;
+  }
+  videoEl.pause();
+  videoEl.removeAttribute('src');
+  videoEl.load();
+
+  if (mode === 'hls' && window.Hls && window.Hls.isSupported()) {
+    const hls = new window.Hls({ enableWorker: true });
+    hlsRef.current = hls;
+    hls.loadSource(streamUrl);
+    hls.attachMedia(videoEl);
+    hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+      if (resumeTime > 0) videoEl.currentTime = resumeTime;
+      videoEl.playbackRate = playbackRate;
+      if (autoPlay) videoEl.play().catch(() => {});
+    });
+    return;
+  }
+
+  videoEl.src = streamUrl;
+  videoEl.addEventListener(
+    'loadedmetadata',
+    () => {
+      if (resumeTime > 0 && resumeTime < (videoEl.duration || Infinity) - 2) {
+        videoEl.currentTime = resumeTime;
+      }
+      videoEl.playbackRate = playbackRate;
+    },
+    { once: true }
+  );
+  if (autoPlay) {
+    videoEl.play().catch(() => {});
+  }
+}
+
 export class TheaterPlayer {
   constructor({ onNotify, onStateChanged }) {
     this.onNotify = onNotify;
     this.onStateChanged = onStateChanged;
 
     this.currentDrama = null;
+    this.currentLineIndex = 0;
     this.currentEpIndex = 0;
-    this.hlsInstance = null;
+    this.hlsRef = { current: null };
     this.autoNextTimer = null;
     this.lastSavedSec = 0;
     this.touchStartY = null;
@@ -77,6 +161,15 @@ export class TheaterPlayer {
     this.syncControlsUi();
   }
 
+  getActiveEpisodes() {
+    if (!this.currentDrama) return [];
+    const lines = this.currentDrama.lines;
+    if (Array.isArray(lines) && lines[this.currentLineIndex]?.episodes) {
+      return lines[this.currentLineIndex].episodes;
+    }
+    return this.currentDrama.episodes || [];
+  }
+
   bindEvents() {
     this.el.closeBtn.addEventListener('click', () => this.close());
     this.el.openDrawerBtn.addEventListener('click', () => this.el.drawer.classList.toggle('open'));
@@ -96,7 +189,6 @@ export class TheaterPlayer {
       this.switchEpisode(this.currentEpIndex + 1);
     });
 
-    // Video lifecycle events
     this.el.video.addEventListener('play', () => {
       this.el.centerPlayIcon.classList.add('hidden');
     });
@@ -129,17 +221,15 @@ export class TheaterPlayer {
 
     this.el.video.addEventListener('error', () => {
       if (this.currentDrama) {
-        this.onNotify('影片串流載入失敗，請確認連結是否有效或切換下一集');
+        this.onNotify('影片串流載入失敗，請切換播放線路或下一集');
       }
     });
 
-    // Scrubber
     this.el.seekSlider.addEventListener('input', () => {
       this.isSeeking = true;
       const dur = this.el.video.duration;
       if (Number.isFinite(dur) && dur > 0) {
-        const previewTime = (Number(this.el.seekSlider.value) / 100) * dur;
-        this.el.curTime.textContent = formatClock(previewTime);
+        this.el.curTime.textContent = formatClock((Number(this.el.seekSlider.value) / 100) * dur);
       }
     });
 
@@ -151,13 +241,10 @@ export class TheaterPlayer {
       this.isSeeking = false;
     });
 
-    // Vertical touch swipe to switch episodes
     this.el.stage.addEventListener(
       'touchstart',
       (e) => {
-        if (e.touches.length === 1) {
-          this.touchStartY = e.touches[0].clientY;
-        }
+        if (e.touches.length === 1) this.touchStartY = e.touches[0].clientY;
       },
       { passive: true }
     );
@@ -169,16 +256,11 @@ export class TheaterPlayer {
         const deltaY = this.touchStartY - e.changedTouches[0].clientY;
         this.touchStartY = null;
         if (Math.abs(deltaY) < 70) return;
-        if (deltaY > 0) {
-          this.switchEpisode(this.currentEpIndex + 1);
-        } else {
-          this.switchEpisode(this.currentEpIndex - 1);
-        }
+        this.switchEpisode(deltaY > 0 ? this.currentEpIndex + 1 : this.currentEpIndex - 1);
       },
       { passive: true }
     );
 
-    // Keyboard shortcuts when theater is open
     window.addEventListener('keydown', (e) => {
       if (!this.currentDrama || this.el.overlay.classList.contains('hidden')) return;
       if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
@@ -195,10 +277,7 @@ export class TheaterPlayer {
         e.preventDefault();
         this.switchEpisode(this.currentEpIndex - 1);
       } else if (e.key === 'ArrowRight' && !this.el.video.classList.contains('hidden')) {
-        this.el.video.currentTime = Math.min(
-          this.el.video.duration || 0,
-          this.el.video.currentTime + 5
-        );
+        this.el.video.currentTime = Math.min(this.el.video.duration || 0, this.el.video.currentTime + 5);
       } else if (e.key === 'ArrowLeft' && !this.el.video.classList.contains('hidden')) {
         this.el.video.currentTime = Math.max(0, this.el.video.currentTime - 5);
       }
@@ -214,24 +293,18 @@ export class TheaterPlayer {
     this.el.fitBtn.textContent = this.fitMode === 'cover' ? '滿版' : '原比例';
   }
 
-  open(drama, startEpIndex = null) {
-    if (!drama || !Array.isArray(drama.episodes) || drama.episodes.length === 0) {
+  open(drama, startEpIndex = 0, lineIndex = 0) {
+    this.currentDrama = drama;
+    this.currentLineIndex = lineIndex;
+    const episodes = this.getActiveEpisodes();
+    if (!episodes.length) {
       this.onNotify('這部短劇目前沒有可播放的集數');
       return;
     }
 
-    this.currentDrama = drama;
     const saved = getDramaProgress(drama.id);
-    const epIdx =
-      typeof startEpIndex === 'number'
-        ? startEpIndex
-        : saved && saved.epIndex < drama.episodes.length
-          ? saved.epIndex
-          : 0;
-    const resumeTime =
-      startEpIndex === null && saved && saved.epIndex === epIdx && saved.currentTime > 3
-        ? saved.currentTime
-        : 0;
+    const epIdx = Math.max(0, Math.min(startEpIndex ?? saved?.epIndex ?? 0, episodes.length - 1));
+    const resumeTime = saved && saved.epIndex === epIdx && saved.currentTime > 3 ? saved.currentTime : 0;
 
     this.el.overlay.classList.remove('hidden');
     document.body.classList.add('theater-open');
@@ -240,6 +313,7 @@ export class TheaterPlayer {
   }
 
   close() {
+    const finalEp = this.currentEpIndex;
     this.clearAutoNextCountdown();
     this.persistCurrentProgress(true);
     this.destroyMedia();
@@ -247,13 +321,13 @@ export class TheaterPlayer {
     this.el.drawer.classList.remove('open');
     this.el.overlay.classList.add('hidden');
     document.body.classList.remove('theater-open');
-    this.onStateChanged?.();
+    this.onStateChanged?.(finalEp);
   }
 
   destroyMedia() {
-    if (this.hlsInstance) {
-      this.hlsInstance.destroy();
-      this.hlsInstance = null;
+    if (this.hlsRef.current) {
+      this.hlsRef.current.destroy();
+      this.hlsRef.current = null;
     }
     this.el.video.pause();
     this.el.video.removeAttribute('src');
@@ -262,8 +336,8 @@ export class TheaterPlayer {
   }
 
   async loadEpisode(index, resumeTime = 0) {
-    if (!this.currentDrama) return;
-    const episodes = this.currentDrama.episodes;
+    const episodes = this.getActiveEpisodes();
+    if (!this.currentDrama || !episodes.length) return;
     if (index < 0) {
       this.onNotify('已經是第 1 集了');
       return;
@@ -279,40 +353,42 @@ export class TheaterPlayer {
     this.lastSavedSec = 0;
 
     const ep = episodes[index];
-    const total = episodes.length;
-
-    // Update metadata HUD
     this.el.title.textContent = this.currentDrama.title;
-    this.el.subline.textContent = `${ep.title} · ${this.currentDrama.aiModel || 'AI 短劇'} · ${this.currentDrama.genre || '精選'}`;
+    this.el.subline.textContent = `${ep.title} · ${this.currentDrama.aiModel || 'AI 短劇'}`;
     this.el.desc.textContent = this.currentDrama.description || '';
-    this.el.episodePill.textContent = `第 ${index + 1} / ${total} 集`;
+    this.el.episodePill.textContent = `第 ${index + 1} / ${episodes.length} 集`;
     this.updateFavoriteButton();
     this.highlightDrawerItem();
 
-    const isDirect = ep.type !== 'youtube';
-    this.el.sourceBadge.textContent = isDirect ? '100% 無廣告直連' : '純淨劇院嵌入';
-    this.el.sourceBadge.className = isDirect ? 'badge-adfree' : 'badge-embed';
+    let resolved;
+    try {
+      resolved = await resolvePlayableEpisode(ep);
+    } catch (err) {
+      this.onNotify(err.message || '無法解析影片串流');
+      return;
+    }
 
-    if (ep.type === 'youtube') {
+    this.el.sourceBadge.textContent = resolved.adFree ? '100% 無廣告直連' : '外部平台嵌入';
+    this.el.sourceBadge.className = resolved.adFree ? 'badge-adfree' : 'badge-embed';
+
+    if (resolved.mode === 'iframe') {
       this.el.video.classList.add('hidden');
       this.el.scrubberWrap.classList.add('hidden');
       this.el.centerPlayToggle.classList.add('hidden');
       this.el.embedWrap.classList.remove('hidden');
 
       const iframe = document.createElement('iframe');
-      iframe.src = ep.src;
+      iframe.src = resolved.src;
       iframe.title = ep.title;
-      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen';
       iframe.allowFullscreen = true;
       iframe.referrerPolicy = 'strict-origin-when-cross-origin';
       this.el.embedWrap.appendChild(iframe);
 
-      saveWatchProgress(this.currentDrama, index, 0, 0);
-      this.onStateChanged?.();
+      saveWatchProgress(this.currentDrama, index, 0, 0, this.currentLineIndex);
       return;
     }
 
-    // Native HTML5 / HLS / Archive direct ad-free stream
     this.el.embedWrap.classList.add('hidden');
     this.el.video.classList.remove('hidden');
     this.el.scrubberWrap.classList.remove('hidden');
@@ -321,48 +397,13 @@ export class TheaterPlayer {
     this.el.curTime.textContent = '00:00';
     this.el.durTime.textContent = ep.duration || '00:00';
 
-    let streamUrl = ep.src;
-    if (ep.type === 'archive' && ep.archiveId) {
-      this.onNotify('正在解析開源無廣告直連串流...');
-      try {
-        streamUrl = await resolveArchiveMp4(ep.archiveId);
-      } catch (err) {
-        this.onNotify(err.message || '無法取得此開源影片 MP4 串流');
-        return;
-      }
-    }
+    attachNativeVideoSource(this.el.video, this.hlsRef, resolved.mode, resolved.src, {
+      resumeTime,
+      playbackRate: this.playbackRate,
+      autoPlay: true
+    });
 
-    const isHls = ep.type === 'hls' || streamUrl.toLowerCase().includes('.m3u8');
-    if (isHls && window.Hls && window.Hls.isSupported()) {
-      this.hlsInstance = new window.Hls({ enableWorker: true });
-      this.hlsInstance.loadSource(streamUrl);
-      this.hlsInstance.attachMedia(this.el.video);
-      this.hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, () => {
-        if (resumeTime > 0) this.el.video.currentTime = resumeTime;
-        this.el.video.playbackRate = this.playbackRate;
-        this.el.video.play().catch(() => {
-          this.el.centerPlayIcon.classList.remove('hidden');
-        });
-      });
-    } else {
-      this.el.video.src = streamUrl;
-      this.el.video.addEventListener(
-        'loadedmetadata',
-        () => {
-          if (resumeTime > 0 && resumeTime < (this.el.video.duration || Infinity) - 2) {
-            this.el.video.currentTime = resumeTime;
-          }
-          this.el.video.playbackRate = this.playbackRate;
-        },
-        { once: true }
-      );
-      this.el.video.play().catch(() => {
-        this.el.centerPlayIcon.classList.remove('hidden');
-      });
-    }
-
-    saveWatchProgress(this.currentDrama, index, resumeTime, 0);
-    this.onStateChanged?.();
+    saveWatchProgress(this.currentDrama, index, resumeTime, 0, this.currentLineIndex);
   }
 
   switchEpisode(nextIndex) {
@@ -405,7 +446,6 @@ export class TheaterPlayer {
     const saved = toggleFavorite(this.currentDrama);
     this.updateFavoriteButton();
     this.onNotify(saved ? '已加入「我的追劇」' : '已從追劇片單移除');
-    this.onStateChanged?.();
   }
 
   updateFavoriteButton() {
@@ -421,13 +461,12 @@ export class TheaterPlayer {
     const dur = this.el.video.duration;
     if (!force && !Number.isFinite(cur)) return;
     this.lastSavedSec = cur;
-    saveWatchProgress(this.currentDrama, this.currentEpIndex, cur, dur);
+    saveWatchProgress(this.currentDrama, this.currentEpIndex, cur, dur, this.currentLineIndex);
   }
 
   handleEpisodeEnded() {
-    if (!this.currentDrama) return;
-    const hasNext = this.currentEpIndex + 1 < this.currentDrama.episodes.length;
-    if (!hasNext) {
+    const episodes = this.getActiveEpisodes();
+    if (!this.currentDrama || this.currentEpIndex + 1 >= episodes.length) {
       this.onNotify('全劇播放完畢！');
       return;
     }
@@ -457,12 +496,12 @@ export class TheaterPlayer {
   }
 
   renderDrawer() {
-    if (!this.currentDrama) return;
-    this.el.drawerTitle.textContent = this.currentDrama.title;
-    this.el.drawerCount.textContent = `共 ${this.currentDrama.episodes.length} 集 · ${this.currentDrama.aiModel || 'AI 短劇'}`;
+    const episodes = this.getActiveEpisodes();
+    this.el.drawerTitle.textContent = this.currentDrama?.title || '選集列表';
+    this.el.drawerCount.textContent = `共 ${episodes.length} 集`;
     this.el.drawerList.innerHTML = '';
 
-    this.currentDrama.episodes.forEach((ep, idx) => {
+    episodes.forEach((ep, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'drawer-ep-item';
@@ -479,7 +518,7 @@ export class TheaterPlayer {
 
       const durSpan = document.createElement('span');
       durSpan.className = 'drawer-ep-dur';
-      durSpan.textContent = ep.duration || (ep.type === 'youtube' ? 'YT' : '直連');
+      durSpan.textContent = ep.duration || '直連';
 
       btn.append(left, durSpan);
       btn.addEventListener('click', () => {

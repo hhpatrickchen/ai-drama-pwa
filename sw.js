@@ -1,4 +1,4 @@
-const CACHE_NAME = 'reelai-pwa-v1';
+const CACHE_NAME = 'reelai-pwa-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -45,13 +45,10 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-
-  // Never intercept cross-origin video streams or live search API calls
   if (url.origin !== self.location.origin) {
     return;
   }
 
-  // Network-first for HTML navigations, cache-first for static assets
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)

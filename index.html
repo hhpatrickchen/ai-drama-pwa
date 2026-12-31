@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0B0B0D" />
-  <meta name="description" content="微影 ReelAI — 零廣告干擾的 AI 短劇搜尋與直式全螢幕劇院 PWA。支援公開平台即時搜尋、直連 MP4/HLS 無廣告播放、題材與 AI 模型篩選、分集追劇與離線瀏覽。" />
+  <meta name="description" content="微影 ReelAI — 零廣告干擾的多來源 AI 短劇搜尋與分集劇院 PWA。整合無廣告直連 MP4/HLS、Dailymotion 完整分集、PeerTube 開源無廣告與 Archive 片庫，支援單集選集、多線路切換與直式全螢幕播放。" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="微影 ReelAI" />
-  <title>微影 ReelAI — 無廣告 AI 短劇搜尋與直式劇院</title>
+  <title>微影 ReelAI — 無廣告 AI 短劇搜尋與分集劇院</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png" />
@@ -27,7 +27,7 @@
           <img src="./assets/icons/icon-192.png" alt="" class="brand-logo" width="32" height="32" />
           <div class="brand-text">
             <span class="brand-name">微影 ReelAI</span>
-            <span class="brand-tagline">無廣告 AI 短劇院</span>
+            <span class="brand-tagline">無廣告 AI 短劇分集院</span>
           </div>
         </a>
 
@@ -53,10 +53,9 @@
     <main class="main-content" role="main">
       <!-- VIEW 1: EXPLORE -->
       <section id="view-explore" class="view-section active" aria-label="探索精選 AI 短劇">
-        <!-- Featured Hero -->
         <div id="heroSpotlight" class="hero-spotlight"></div>
 
-        <!-- Continue Watching Strip (shown only if history exists) -->
+        <!-- Continue Watching Strip -->
         <div id="continueWatchingWrap" class="section-block hidden">
           <div class="section-head">
             <h2 class="section-title">繼續觀看</h2>
@@ -76,19 +75,17 @@
               type="search"
               id="homeSearchInput"
               class="search-input"
-              placeholder="搜尋 AI 短劇、題材、Sora、可靈、Veo..."
+              placeholder="搜尋 AI 短劇、Dailymotion 分集、PeerTube 無廣告、Sora、可靈..."
               autocomplete="off"
               aria-label="搜尋 AI 短劇"
             />
-            <button type="submit" class="btn-primary btn-sm">搜尋</button>
+            <button type="submit" class="btn-primary btn-sm">全網搜尋</button>
           </form>
 
-          <!-- Genre Filter Row -->
           <div class="filter-group" aria-label="題材分類">
             <div id="genreChips" class="chip-row"></div>
           </div>
 
-          <!-- AI Model Filter Row -->
           <div class="filter-group" aria-label="AI 生成模型篩選">
             <span class="filter-label">AI 模型</span>
             <div id="modelChips" class="chip-row"></div>
@@ -98,18 +95,142 @@
         <!-- Drama Grid -->
         <div class="section-block">
           <div class="section-head">
-            <h2 class="section-title" id="exploreGridHeading">無廣告精選 AI 短劇</h2>
+            <h2 class="section-title" id="exploreGridHeading">無廣告多集精選（含多線路與完整選集）</h2>
             <span class="result-count" id="exploreCount"></span>
           </div>
           <div id="exploreGrid" class="poster-grid"></div>
         </div>
       </section>
 
-      <!-- VIEW 2: LIVE SEARCH -->
-      <section id="view-search" class="view-section" aria-label="即時搜尋目前公開 AI 短劇">
+      <!-- VIEW 2: FULL DRAMA PLAY & EPISODE SELECTION PAGE (#/play/<id>/<ep>) -->
+      <section id="view-play" class="view-section" aria-label="劇集分集播放頁">
+        <!-- Breadcrumb & Share Bar -->
+        <div class="play-breadcrumb-bar">
+          <div class="breadcrumb-left">
+            <button type="button" id="playBackBtn" class="btn-secondary btn-sm">← 返回</button>
+            <nav class="breadcrumb-trail" aria-label="播放位置">
+              <span id="playCrumbGenre">短劇</span>
+              <span class="crumb-sep">/</span>
+              <span id="playCrumbTitle" class="crumb-title">劇集名稱</span>
+              <span class="crumb-sep">/</span>
+              <span id="playCrumbEp" class="crumb-ep">第 1 集</span>
+            </nav>
+          </div>
+          <button type="button" id="copyEpisodeLinkBtn" class="btn-secondary btn-sm">複製本集連結</button>
+        </div>
+
+        <!-- Main Cinema + Episode Grid Split Layout -->
+        <div class="play-cinema-grid">
+          <!-- Left: Player Box & Unified Controls -->
+          <div class="play-stage-column">
+            <div class="play-player-frame" id="playPlayerFrame">
+              <video
+                id="pageVideoPlayer"
+                class="page-video"
+                controls
+                playsinline
+                webkit-playsinline
+                preload="metadata"
+              ></video>
+              <div id="pageEmbedContainer" class="page-embed hidden"></div>
+              <div id="pageStreamLoading" class="page-loading-overlay hidden" role="status">
+                <span class="spinner"></span>
+                <span id="pageStreamLoadingText">正在解析無廣告直連串流...</span>
+              </div>
+              <div id="pageAutoNextBanner" class="next-ep-banner hidden">
+                <span id="pageAutoNextText">即將連播下一集...</span>
+                <div class="next-ep-actions">
+                  <button type="button" id="pageCancelAutoNextBtn" class="btn-ghost-xs">取消</button>
+                  <button type="button" id="pagePlayNextNowBtn" class="btn-primary-xs">立即切集</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Toolbar Under Player -->
+            <div class="play-toolbar">
+              <div class="play-toolbar-left">
+                <button type="button" id="pagePrevEpBtn" class="btn-secondary btn-sm">‹ 上一集</button>
+                <button type="button" id="pageNextEpBtn" class="btn-primary btn-sm">下一集 ›</button>
+                <button type="button" id="pageSpeedBtn" class="btn-secondary btn-sm">倍速 1.0x</button>
+                <button type="button" id="pageAutoNextBtn" class="btn-secondary btn-sm">自動連播：開</button>
+              </div>
+              <div class="play-toolbar-right">
+                <button type="button" id="openVerticalTheaterBtn" class="btn-gold-outline btn-sm">直式全螢幕</button>
+                <button type="button" id="pageFavBtn" class="btn-secondary btn-sm">♡ 收藏追劇</button>
+              </div>
+            </div>
+
+            <!-- Current Episode Banner -->
+            <div class="play-current-meta">
+              <div class="play-current-badges">
+                <span id="playSourceBadge" class="badge-adfree">100% 無廣告直連</span>
+                <span id="playModelBadge" class="badge-gold">AI 短劇</span>
+                <span id="playStatusText" class="meta-muted-tag"></span>
+              </div>
+              <h1 id="playMainTitle" class="play-main-title"></h1>
+              <p id="playEpisodeSubtitle" class="play-ep-subtitle"></p>
+            </div>
+          </div>
+
+          <!-- Right: Multi-Line Tabs + Numbered Episode Grid -->
+          <aside class="play-episodes-panel" aria-label="多線路與分集選集面板">
+            <!-- Source Line Switcher -->
+            <div class="lines-header">
+              <span class="panel-label">播放線路切換</span>
+            </div>
+            <div id="playLinesTabs" class="lines-tabs" role="tablist" aria-label="播放線路"></div>
+
+            <!-- Episode Header & Sort Toggle -->
+            <div class="ep-panel-head">
+              <div>
+                <h2 class="ep-panel-title">選集</h2>
+                <span id="playEpCountText" class="ep-panel-sub">共 1 集</span>
+              </div>
+              <button type="button" id="toggleEpOrderBtn" class="btn-secondary btn-sm" title="切換正序或倒序">正序 ↑↓</button>
+            </div>
+
+            <!-- Expanding Series Notice (for Dailymotion / Archive auto-fetch) -->
+            <div id="playExpandLoading" class="loading-bar hidden" role="status">
+              <span class="spinner"></span>
+              <span>正在自動抓取同劇全部分集（最多 80 集）...</span>
+            </div>
+
+            <!-- Episode Range Tabs (e.g., 1-24, 25-48, 49-60) -->
+            <div id="playEpRangeTabs" class="ep-range-tabs hidden" role="tablist" aria-label="集數區間"></div>
+
+            <!-- Numbered Episode Buttons Grid -->
+            <div id="playEpGrid" class="ep-number-grid"></div>
+          </aside>
+        </div>
+
+        <!-- Drama Details Card -->
+        <div class="play-detail-card">
+          <img id="playDetailPoster" class="play-detail-poster" src="./assets/posters/cyber-rain.jpg" alt="" />
+          <div class="play-detail-body">
+            <h3 class="play-detail-heading">劇情簡介與製作資訊</h3>
+            <div id="playDetailMeta" class="play-detail-meta"></div>
+            <p id="playDetailDesc" class="play-detail-desc"></p>
+            <div id="playDetailTags" class="play-detail-tags"></div>
+          </div>
+        </div>
+
+        <!-- Related Recommendations -->
+        <div class="section-block" style="margin-top: 26px;">
+          <div class="section-head">
+            <h3 class="section-title">相關 AI 短劇推薦</h3>
+            <button type="button" class="text-link-btn" data-nav="search">搜尋更多來源</button>
+          </div>
+          <div id="playRelatedGrid" class="poster-grid"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: MULTI-SOURCE LIVE SEARCH -->
+      <section id="view-search" class="view-section" aria-label="多來源即時搜尋 AI 短劇">
         <div class="section-block search-hero-block">
-          <h2 class="view-heading">即時搜尋 AI 短劇</h2>
-          <p class="view-subcopy">一次搜尋站內 100% 無廣告直連片庫與公開平台最新 AI 短劇，無彈窗、無誘導充值。</p>
+          <h2 class="view-heading">多來源即時搜尋 AI 短劇</h2>
+          <p class="view-subcopy">
+            同步檢索<strong>站內多集無廣告庫</strong>、<strong>Dailymotion 完整分集劇庫</strong>、<strong>PeerTube 100% 無廣告開源網路</strong>、<strong>Archive 開源 MP4</strong> 與 YouTube，點開即可分集選看。
+          </p>
 
           <form id="liveSearchForm" class="search-bar-form search-bar-lg" role="search">
             <svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -120,21 +241,23 @@
               type="search"
               id="liveSearchInput"
               class="search-input"
-              placeholder="輸入劇名、題材或關鍵字（如：古裝AI短劇、科幻、Sora、可靈）"
+              placeholder="輸入劇名或關鍵字（如：AI短剧、AI漫剧、悬疑短剧、古装短剧、AI short film）"
               autocomplete="off"
               aria-label="即時搜尋 AI 短劇"
             />
             <button type="submit" id="liveSearchSubmitBtn" class="btn-primary">即時搜尋</button>
           </form>
 
-          <!-- Hot Keywords -->
           <div class="hot-keywords" id="hotKeywordsRow" aria-label="熱門搜尋詞"></div>
 
-          <!-- Source Mode Tabs -->
-          <div class="segmented-tabs" role="tablist" aria-label="搜尋來源篩選">
-            <button type="button" class="seg-tab active" data-source-filter="all" role="tab" aria-selected="true">全部結果</button>
+          <!-- Multi-Source Filter Tabs -->
+          <div class="segmented-tabs" role="tablist" aria-label="影片來源篩選">
+            <button type="button" class="seg-tab active" data-source-filter="all" role="tab" aria-selected="true">全部來源</button>
             <button type="button" class="seg-tab" data-source-filter="adfree" role="tab" aria-selected="false">100% 無廣告直連</button>
-            <button type="button" class="seg-tab" data-source-filter="online" role="tab" aria-selected="false">公開平台即時搜</button>
+            <button type="button" class="seg-tab" data-source-filter="dailymotion" role="tab" aria-selected="false">Dailymotion 分集</button>
+            <button type="button" class="seg-tab" data-source-filter="peertube" role="tab" aria-selected="false">PeerTube 無廣告</button>
+            <button type="button" class="seg-tab" data-source-filter="archive" role="tab" aria-selected="false">Archive 開源</button>
+            <button type="button" class="seg-tab" data-source-filter="youtube" role="tab" aria-selected="false">YouTube</button>
           </div>
         </div>
 
@@ -142,15 +265,15 @@
         <div class="section-block">
           <div class="quick-play-card">
             <div class="quick-play-head">
-              <span class="badge-gold">無干擾直開</span>
-              <span class="quick-play-title">貼上影片網址立即無廣告劇院播放</span>
+              <span class="badge-gold">多源直開</span>
+              <span class="quick-play-title">貼上 .m3u8 / .mp4 / Dailymotion / YouTube 連結立即播放</span>
             </div>
             <form id="quickPlayForm" class="quick-play-form">
               <input
                 type="url"
                 id="quickPlayInput"
                 class="field-input"
-                placeholder="貼上 .mp4 / .m3u8 直連網址 或 YouTube 連結..."
+                placeholder="貼上 .mp4 / .m3u8 直連網址、Dailymotion 或 YouTube 連結..."
                 required
               />
               <button type="submit" class="btn-secondary">立即播放</button>
@@ -166,7 +289,7 @@
           </div>
           <div id="searchLoading" class="loading-bar hidden" role="status">
             <span class="spinner"></span>
-            <span>正在即時檢索公開 AI 短劇與無廣告直連片源...</span>
+            <span>正在並行檢索 Dailymotion 分集庫、PeerTube 無廣告節點、Archive 與站內片庫...</span>
           </div>
           <div id="searchResultsContainer" class="search-results-list"></div>
         </div>
@@ -175,19 +298,19 @@
         <div class="section-block">
           <div class="section-head">
             <h3 class="section-title">跨平台直達檢索</h3>
-            <span class="section-hint">自動帶入「AI短劇」關鍵字，找到網址可貼回上方無干擾播放</span>
+            <span class="section-hint">找到多集連結可至「匯入／投稿」一次批次建立完整選集</span>
           </div>
           <div id="platformLaunchers" class="platform-grid"></div>
         </div>
       </section>
 
-      <!-- VIEW 3: MY LIBRARY -->
+      <!-- VIEW 4: MY LIBRARY -->
       <section id="view-library" class="view-section" aria-label="我的追劇與觀看紀錄">
         <div class="section-block">
           <div class="library-header">
             <div>
               <h2 class="view-heading">我的追劇片單</h2>
-              <p class="view-subcopy">所有收藏、觀看進度與自訂片源皆安全儲存在本機裝置，支援離線瀏覽與 JSON 備份。</p>
+              <p class="view-subcopy">所有收藏、觀看集數進度與批次匯入片源皆儲存在本機裝置，支援離線瀏覽與 JSON 備份。</p>
             </div>
             <div class="library-actions">
               <button type="button" id="exportBackupBtn" class="btn-secondary btn-sm">匯出備份</button>
@@ -201,18 +324,25 @@
           <div class="segmented-tabs" role="tablist">
             <button type="button" class="seg-tab active" data-lib-tab="favorites" role="tab">已收藏追劇</button>
             <button type="button" class="seg-tab" data-lib-tab="history" role="tab">觀看紀錄</button>
-            <button type="button" class="seg-tab" data-lib-tab="custom" role="tab">我的投稿片源</button>
+            <button type="button" class="seg-tab" data-lib-tab="custom" role="tab">自訂／匯入片庫</button>
           </div>
 
           <div id="libraryContent" class="library-content"></div>
         </div>
       </section>
 
-      <!-- VIEW 4: SUBMIT / ADD DRAMA -->
-      <section id="view-submit" class="view-section" aria-label="新增或投稿無廣告 AI 短劇">
+      <!-- VIEW 5: SUBMIT / BATCH IMPORT M3U8 & MP4 -->
+      <section id="view-submit" class="view-section" aria-label="新增或批次匯入多集 AI 短劇">
         <div class="section-block submit-container">
-          <h2 class="view-heading">新增／投稿 AI 短劇</h2>
-          <p class="view-subcopy">收錄直連 MP4 / HLS（`.m3u8`）可享 100% 無廣告原生直式播放，也支援貼入 YouTube AI 短劇或 Shorts 連結自動抓封面。</p>
+          <h2 class="view-heading">新增／批次匯入多集片源</h2>
+          <p class="view-subcopy">
+            支援一次批次匯入 10～100 集直連 <code>.m3u8</code> / <code>.mp4</code>（100% 無廣告播放），或 Dailymotion / YouTube 分集清單，立即產生完整選集播放頁。
+          </p>
+
+          <div class="segmented-tabs" role="tablist" aria-label="匯入模式切換">
+            <button type="button" class="seg-tab active" data-submit-mode="batch" role="tab">批次貼入多集清單（推薦）</button>
+            <button type="button" class="seg-tab" data-submit-mode="manual" role="tab">逐集填寫</button>
+          </div>
 
           <form id="submitDramaForm" class="submit-form">
             <div class="form-row-2">
@@ -221,8 +351,8 @@
                 <input type="text" id="subTitle" class="field-input" maxlength="60" placeholder="例如：霓虹山海錄" required />
               </div>
               <div class="form-field">
-                <label class="field-label" for="subCreator">創作者／頻道名稱</label>
-                <input type="text" id="subCreator" class="field-input" maxlength="40" placeholder="例如：林夕 AI 工作室" />
+                <label class="field-label" for="subCreator">創作者／來源名稱</label>
+                <input type="text" id="subCreator" class="field-input" maxlength="40" placeholder="例如：青墨 AI 工作室" />
               </div>
             </div>
 
@@ -253,17 +383,39 @@
               </div>
             </div>
 
-            <div class="form-field">
-              <label class="field-label" for="subPoster">海報圖片網址（選填，若留空將自動套用封面或 YouTube 縮圖）</label>
-              <input type="url" id="subPoster" class="field-input" placeholder="https://..." />
+            <div class="form-row-2">
+              <div class="form-field">
+                <label class="field-label" for="subLineName">播放線路名稱</label>
+                <input type="text" id="subLineName" class="field-input" maxlength="30" value="無廣告直連主線路" placeholder="例如：無廣告極速 M3U8" />
+              </div>
+              <div class="form-field">
+                <label class="field-label" for="subPoster">海報圖片網址（選填）</label>
+                <input type="url" id="subPoster" class="field-input" placeholder="https://...（留空自動套用）" />
+              </div>
             </div>
 
             <div class="form-field">
               <label class="field-label" for="subDesc">劇情簡介</label>
-              <textarea id="subDesc" class="field-input field-textarea" rows="3" maxlength="240" placeholder="簡短介紹這部 AI 短劇的世界觀與看點..."></textarea>
+              <textarea id="subDesc" class="field-input field-textarea" rows="2" maxlength="240" placeholder="簡短介紹這部 AI 短劇的世界觀與看點..."></textarea>
             </div>
 
-            <div class="episodes-editor">
+            <!-- Mode A: Batch M3U8 / MP4 Importer -->
+            <div id="batchImportPanel" class="episodes-editor">
+              <div class="episodes-editor-head">
+                <label class="field-label" for="batchEpisodesTextarea">批次分集片源（每行一集，支援 <code>第1集$網址</code> 或純網址）*</label>
+                <button type="button" id="fillBatchSampleBtn" class="btn-secondary btn-sm">填入示範格式</button>
+              </div>
+              <textarea
+                id="batchEpisodesTextarea"
+                class="field-input field-textarea mono-textarea"
+                rows="7"
+                placeholder="第1集$https://example.com/ep01.m3u8&#10;第2集$https://example.com/ep02.m3u8&#10;第3集$https://example.com/ep03.mp4&#10;（也支援直接每行貼上 Dailymotion 或 YouTube 網址）"
+              ></textarea>
+              <span class="field-helper" id="batchPreviewCount">尚未貼入集數</span>
+            </div>
+
+            <!-- Mode B: Manual Row-by-Row Editor -->
+            <div id="manualEpisodesPanel" class="episodes-editor hidden">
               <div class="episodes-editor-head">
                 <span class="field-label">分集片源清單 *</span>
                 <button type="button" id="addEpisodeFieldBtn" class="btn-secondary btn-sm">+ 新增一集</button>
@@ -272,7 +424,7 @@
             </div>
 
             <div class="form-submit-row">
-              <button type="submit" class="btn-primary btn-lg">儲存並立即觀看</button>
+              <button type="submit" class="btn-primary btn-lg">建立完整分集播放頁</button>
             </div>
           </form>
         </div>
@@ -295,7 +447,7 @@
           <circle cx="11" cy="11" r="7" />
           <path d="M20 20l-3.5-3.5" />
         </svg>
-        <span>即時搜尋</span>
+        <span>多源搜尋</span>
       </button>
       <button type="button" class="nav-item" data-nav="library" id="navLibrary">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -308,19 +460,17 @@
           <circle cx="12" cy="12" r="9" />
           <path d="M12 8v8M8 12h8" />
         </svg>
-        <span>投稿</span>
+        <span>匯入</span>
       </button>
     </nav>
   </div>
 
-  <!-- FULLSCREEN VERTICAL SHORT-DRAMA THEATER PLAYER -->
+  <!-- FULLSCREEN VERTICAL SHORT-DRAMA THEATER OVERLAY -->
   <div id="theaterOverlay" class="theater-overlay hidden" role="dialog" aria-modal="true" aria-label="直式短劇劇院播放器">
     <div class="theater-layout">
-      <!-- Video Stage -->
       <div class="theater-stage" id="theaterStage">
-        <!-- Top Overlay Bar -->
         <div class="theater-top-hud" id="theaterTopHud">
-          <button type="button" id="closeTheaterBtn" class="theater-circle-btn" aria-label="返回列表">
+          <button type="button" id="closeTheaterBtn" class="theater-circle-btn" aria-label="退出全螢幕">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M15 18l-6-6 6-6" />
             </svg>
@@ -332,7 +482,6 @@
           <button type="button" id="theaterFitBtn" class="theater-pill-btn" title="切換滿版／原始比例">滿版</button>
         </div>
 
-        <!-- Native Video Element (MP4 / HLS) -->
         <video
           id="nativeVideoPlayer"
           class="theater-video fit-cover"
@@ -341,10 +490,8 @@
           preload="metadata"
         ></video>
 
-        <!-- Embedded YouTube No-Cookie Container -->
         <div id="embedPlayerContainer" class="theater-embed hidden"></div>
 
-        <!-- Center Tap Play/Pause Indicator -->
         <button type="button" id="centerPlayToggle" class="center-play-overlay" aria-label="播放或暫停">
           <span class="center-play-icon hidden" id="centerPlayIcon">
             <svg viewBox="0 0 24 24" width="38" height="38" fill="currentColor" aria-hidden="true">
@@ -353,7 +500,6 @@
           </span>
         </button>
 
-        <!-- Next Episode Countdown Toast -->
         <div id="nextEpisodeBanner" class="next-ep-banner hidden">
           <span id="nextEpText">即將播放下一集...</span>
           <div class="next-ep-actions">
@@ -362,7 +508,6 @@
           </div>
         </div>
 
-        <!-- Right-side Vertical Action Rail -->
         <div class="theater-rail" id="theaterRail">
           <button type="button" id="theaterFavBtn" class="rail-btn" aria-label="收藏追劇">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
@@ -406,7 +551,6 @@
           </button>
         </div>
 
-        <!-- Bottom Info & Scrubber HUD -->
         <div class="theater-bottom-hud" id="theaterBottomHud">
           <div class="theater-info">
             <h2 id="theaterTitle" class="theater-title"></h2>
@@ -423,7 +567,6 @@
         </div>
       </div>
 
-      <!-- Desktop Side Episode Panel / Mobile Bottom Sheet Drawer -->
       <aside id="episodesDrawer" class="episodes-drawer" aria-label="分集列表">
         <div class="drawer-header">
           <div>
@@ -465,7 +608,7 @@
         <div class="settings-block">
           <h4 class="settings-label">選配：自訂 YouTube Data API v3 金鑰（完全免費）</h4>
           <p class="settings-desc">
-            本站預設透過公開免費節點與 Archive.org 搜尋。若希望獲得更穩定的即時 YouTube AI 短劇搜尋，可填入您個人的免費 YouTube API Key（僅保存在您的本機瀏覽器，絕不傳送給第三方）。
+            本站預設整合 Dailymotion 分集庫、PeerTube 無廣告網路與 Archive 開源 MP4，不需任何金鑰即可使用。若希望加強 YouTube 搜尋速度，可填入個人免費金鑰（僅存本機）。
           </p>
           <div class="inline-field-row">
             <input type="password" id="ytApiKeyInput" class="field-input" placeholder="AIzaSy...（留空使用免金鑰模式）" autocomplete="off" />
@@ -475,7 +618,7 @@
 
         <div class="settings-block">
           <h4 class="settings-label">本機資料管理</h4>
-          <p class="settings-desc">所有收藏、進度與投稿皆儲存在此裝置，無雲端費用。</p>
+          <p class="settings-desc">所有收藏、集數觀看紀錄與匯入片庫皆保存在此裝置，完全免費。</p>
           <button type="button" id="clearHistoryBtn" class="btn-danger-outline btn-sm">清除觀看紀錄</button>
         </div>
       </div>

@@ -1024,7 +1024,8 @@ button {
 
 /* Submit Form */
 .submit-container {
-  max-width: 720px;
+  max-width: 760px;
+  margin: 0 auto 36px;
 }
 
 .submit-form {
@@ -1628,4 +1629,431 @@ button {
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
   max-width: 90vw;
   text-align: center;
+}
+
+/* ================= FULL DRAMA PLAY & EPISODE SELECTION PAGE (#/play/<id>/<ep>) ================= */
+.btn-gold-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(230, 182, 92, 0.48);
+  color: var(--accent-gold);
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.16s ease;
+}
+
+.btn-gold-outline:hover {
+  background: var(--accent-gold-soft);
+}
+
+.play-breadcrumb-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.breadcrumb-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.breadcrumb-trail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crumb-sep {
+  color: var(--text-muted);
+}
+
+.crumb-title {
+  color: var(--text-primary);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 200px;
+}
+
+.crumb-ep {
+  color: var(--accent-gold);
+  font-family: var(--font-mono);
+}
+
+.play-cinema-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  margin-bottom: 22px;
+}
+
+@media (min-width: 920px) {
+  .play-cinema-grid {
+    grid-template-columns: minmax(0, 1.65fr) minmax(300px, 0.95fr);
+    align-items: start;
+  }
+}
+
+.play-stage-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.play-player-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: #000;
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
+}
+
+.page-video {
+  width: 100%;
+  height: 100%;
+  background: #000;
+  display: block;
+}
+
+.page-embed {
+  width: 100%;
+  height: 100%;
+}
+
+.page-embed iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.page-loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  background: rgba(11, 11, 13, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 0.88rem;
+  color: var(--text-primary);
+}
+
+.play-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.play-toolbar-left,
+.play-toolbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#pageFavBtn.is-favorited {
+  background: rgba(229, 72, 77, 0.18);
+  color: #ff8c90;
+}
+
+.play-current-meta {
+  padding: 4px 2px;
+}
+
+.play-current-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.meta-muted-tag {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.play-main-title {
+  margin: 0 0 4px;
+  font-family: var(--font-serif);
+  font-size: 1.38rem;
+  line-height: 1.3;
+}
+
+.play-ep-subtitle {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+
+/* Right / Bottom Episode Picker Panel */
+.play-episodes-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lines-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.panel-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.lines-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.line-tab {
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: rgba(255, 248, 235, 0.05);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  transition: all 0.16s ease;
+}
+
+.line-tab:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.line-tab.active {
+  background: var(--accent-gold-soft);
+  border-color: rgba(230, 182, 92, 0.5);
+  color: var(--accent-gold);
+  font-weight: 600;
+}
+
+.ep-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.ep-panel-title {
+  margin: 0;
+  font-size: 1rem;
+  display: inline-block;
+  margin-right: 8px;
+}
+
+.ep-panel-sub {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.ep-range-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.ep-range-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ep-range-btn {
+  flex-shrink: 0;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.ep-range-btn.active {
+  background: var(--text-primary);
+  color: #0b0b0d;
+  border-color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* Classic Streaming Numbered Episode Grid */
+.ep-number-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 390px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+@media (min-width: 520px) {
+  .ep-number-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 920px) {
+  .ep-number-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.ep-cell {
+  position: relative;
+  padding: 9px 6px;
+  border-radius: 9px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: all 0.14s ease;
+}
+
+.ep-cell:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+}
+
+.ep-cell.watched::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent-gold);
+}
+
+.ep-cell.active {
+  background: var(--accent-crimson);
+  border-color: var(--accent-crimson);
+  color: #fff;
+  font-weight: 700;
+}
+
+.ep-cell.active::after {
+  background: #fff;
+}
+
+/* Drama Details Card */
+.play-detail-card {
+  display: flex;
+  gap: 18px;
+  padding: 18px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  flex-direction: column;
+}
+
+@media (min-width: 600px) {
+  .play-detail-card {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+}
+
+.play-detail-poster {
+  width: 110px;
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.play-detail-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.play-detail-heading {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.play-detail-meta {
+  font-size: 0.8rem;
+  color: var(--accent-gold);
+  margin-bottom: 8px;
+}
+
+.play-detail-desc {
+  margin: 0 0 12px;
+  font-size: 0.88rem;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+.play-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.detail-tag {
+  font-size: 0.74rem;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 248, 235, 0.06);
+  color: var(--text-secondary);
+}
+
+/* Batch Importer Helpers */
+.mono-textarea {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.field-helper {
+  font-size: 0.78rem;
+  color: var(--accent-gold);
 }
