@@ -1,0 +1,41 @@
+{
+  "name": "微影 ReelAI — 無廣告 AI 短劇搜尋與直式劇院",
+  "short_name": "微影 ReelAI",
+  "description": "純淨零廣告的 AI 短劇搜尋引擎與直式全螢幕劇院 PWA，支援直連 MP4/HLS 播放、公開平台搜尋、分集追劇與離線收藏。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0B0B0D",
+  "theme_color": "#0B0B0D",
+  "lang": "zh-Hant",
+  "categories": ["entertainment", "video"],
+  "icons": [
+    {
+      "src": "./assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "即時搜尋 AI 短劇",
+      "short_name": "搜尋",
+      "url": "./#search",
+      "icons": [{ "src": "./assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "我的追劇片單",
+      "short_name": "追劇",
+      "url": "./#library",
+      "icons": [{ "src": "./assets/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

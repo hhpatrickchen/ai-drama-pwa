@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0B0D" />
+  <meta name="description" content="微影 ReelAI — 零廣告干擾的 AI 短劇搜尋與直式全螢幕劇院 PWA。支援公開平台即時搜尋、直連 MP4/HLS 無廣告播放、題材與 AI 模型篩選、分集追劇與離線瀏覽。" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="微影 ReelAI" />
+  <title>微影 ReelAI — 無廣告 AI 短劇搜尋與直式劇院</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" defer></script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar" role="banner">
+      <div class="top-bar-inner">
+        <a href="#explore" class="brand" id="brandHomeBtn" aria-label="微影 ReelAI 首頁">
+          <img src="./assets/icons/icon-192.png" alt="" class="brand-logo" width="32" height="32" />
+          <div class="brand-text">
+            <span class="brand-name">微影 ReelAI</span>
+            <span class="brand-tagline">無廣告 AI 短劇院</span>
+          </div>
+        </a>
+
+        <div class="top-actions">
+          <span id="offlineBadge" class="status-pill status-offline hidden" role="status">離線模式</span>
+          <button type="button" id="installPwaBtn" class="btn-install hidden" aria-label="安裝至主畫面">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+            </svg>
+            <span>安裝 App</span>
+          </button>
+          <button type="button" id="openSettingsBtn" class="icon-btn" aria-label="設定與備份" title="設定與片單備份">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Views -->
+    <main class="main-content" role="main">
+      <!-- VIEW 1: EXPLORE -->
+      <section id="view-explore" class="view-section active" aria-label="探索精選 AI 短劇">
+        <!-- Featured Hero -->
+        <div id="heroSpotlight" class="hero-spotlight"></div>
+
+        <!-- Continue Watching Strip (shown only if history exists) -->
+        <div id="continueWatchingWrap" class="section-block hidden">
+          <div class="section-head">
+            <h2 class="section-title">繼續觀看</h2>
+            <button type="button" class="text-link-btn" data-nav="library">查看全部</button>
+          </div>
+          <div id="continueWatchingRow" class="horizontal-strip"></div>
+        </div>
+
+        <!-- Quick Search Bar on Home -->
+        <div class="section-block">
+          <form id="homeSearchForm" class="search-bar-form" role="search">
+            <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </svg>
+            <input
+              type="search"
+              id="homeSearchInput"
+              class="search-input"
+              placeholder="搜尋 AI 短劇、題材、Sora、可靈、Veo..."
+              autocomplete="off"
+              aria-label="搜尋 AI 短劇"
+            />
+            <button type="submit" class="btn-primary btn-sm">搜尋</button>
+          </form>
+
+          <!-- Genre Filter Row -->
+          <div class="filter-group" aria-label="題材分類">
+            <div id="genreChips" class="chip-row"></div>
+          </div>
+
+          <!-- AI Model Filter Row -->
+          <div class="filter-group" aria-label="AI 生成模型篩選">
+            <span class="filter-label">AI 模型</span>
+            <div id="modelChips" class="chip-row"></div>
+          </div>
+        </div>
+
+        <!-- Drama Grid -->
+        <div class="section-block">
+          <div class="section-head">
+            <h2 class="section-title" id="exploreGridHeading">無廣告精選 AI 短劇</h2>
+            <span class="result-count" id="exploreCount"></span>
+          </div>
+          <div id="exploreGrid" class="poster-grid"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: LIVE SEARCH -->
+      <section id="view-search" class="view-section" aria-label="即時搜尋目前公開 AI 短劇">
+        <div class="section-block search-hero-block">
+          <h2 class="view-heading">即時搜尋 AI 短劇</h2>
+          <p class="view-subcopy">一次搜尋站內 100% 無廣告直連片庫與公開平台最新 AI 短劇，無彈窗、無誘導充值。</p>
+
+          <form id="liveSearchForm" class="search-bar-form search-bar-lg" role="search">
+            <svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </svg>
+            <input
+              type="search"
+              id="liveSearchInput"
+              class="search-input"
+              placeholder="輸入劇名、題材或關鍵字（如：古裝AI短劇、科幻、Sora、可靈）"
+              autocomplete="off"
+              aria-label="即時搜尋 AI 短劇"
+            />
+            <button type="submit" id="liveSearchSubmitBtn" class="btn-primary">即時搜尋</button>
+          </form>
+
+          <!-- Hot Keywords -->
+          <div class="hot-keywords" id="hotKeywordsRow" aria-label="熱門搜尋詞"></div>
+
+          <!-- Source Mode Tabs -->
+          <div class="segmented-tabs" role="tablist" aria-label="搜尋來源篩選">
+            <button type="button" class="seg-tab active" data-source-filter="all" role="tab" aria-selected="true">全部結果</button>
+            <button type="button" class="seg-tab" data-source-filter="adfree" role="tab" aria-selected="false">100% 無廣告直連</button>
+            <button type="button" class="seg-tab" data-source-filter="online" role="tab" aria-selected="false">公開平台即時搜</button>
+          </div>
+        </div>
+
+        <!-- Instant Paste-and-Play Bar -->
+        <div class="section-block">
+          <div class="quick-play-card">
+            <div class="quick-play-head">
+              <span class="badge-gold">無干擾直開</span>
+              <span class="quick-play-title">貼上影片網址立即無廣告劇院播放</span>
+            </div>
+            <form id="quickPlayForm" class="quick-play-form">
+              <input
+                type="url"
+                id="quickPlayInput"
+                class="field-input"
+                placeholder="貼上 .mp4 / .m3u8 直連網址 或 YouTube 連結..."
+                required
+              />
+              <button type="submit" class="btn-secondary">立即播放</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Search Results Area -->
+        <div class="section-block">
+          <div class="section-head">
+            <h3 class="section-title" id="searchStatusHeading">搜尋結果</h3>
+            <span class="result-count" id="searchResultCount"></span>
+          </div>
+          <div id="searchLoading" class="loading-bar hidden" role="status">
+            <span class="spinner"></span>
+            <span>正在即時檢索公開 AI 短劇與無廣告直連片源...</span>
+          </div>
+          <div id="searchResultsContainer" class="search-results-list"></div>
+        </div>
+
+        <!-- Direct Multi-Platform Deep Search Launchers -->
+        <div class="section-block">
+          <div class="section-head">
+            <h3 class="section-title">跨平台直達檢索</h3>
+            <span class="section-hint">自動帶入「AI短劇」關鍵字，找到網址可貼回上方無干擾播放</span>
+          </div>
+          <div id="platformLaunchers" class="platform-grid"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: MY LIBRARY -->
+      <section id="view-library" class="view-section" aria-label="我的追劇與觀看紀錄">
+        <div class="section-block">
+          <div class="library-header">
+            <div>
+              <h2 class="view-heading">我的追劇片單</h2>
+              <p class="view-subcopy">所有收藏、觀看進度與自訂片源皆安全儲存在本機裝置，支援離線瀏覽與 JSON 備份。</p>
+            </div>
+            <div class="library-actions">
+              <button type="button" id="exportBackupBtn" class="btn-secondary btn-sm">匯出備份</button>
+              <label class="btn-secondary btn-sm file-label" for="importBackupInput">
+                匯入備份
+                <input type="file" id="importBackupInput" accept="application/json" hidden />
+              </label>
+            </div>
+          </div>
+
+          <div class="segmented-tabs" role="tablist">
+            <button type="button" class="seg-tab active" data-lib-tab="favorites" role="tab">已收藏追劇</button>
+            <button type="button" class="seg-tab" data-lib-tab="history" role="tab">觀看紀錄</button>
+            <button type="button" class="seg-tab" data-lib-tab="custom" role="tab">我的投稿片源</button>
+          </div>
+
+          <div id="libraryContent" class="library-content"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: SUBMIT / ADD DRAMA -->
+      <section id="view-submit" class="view-section" aria-label="新增或投稿無廣告 AI 短劇">
+        <div class="section-block submit-container">
+          <h2 class="view-heading">新增／投稿 AI 短劇</h2>
+          <p class="view-subcopy">收錄直連 MP4 / HLS（`.m3u8`）可享 100% 無廣告原生直式播放，也支援貼入 YouTube AI 短劇或 Shorts 連結自動抓封面。</p>
+
+          <form id="submitDramaForm" class="submit-form">
+            <div class="form-row-2">
+              <div class="form-field">
+                <label class="field-label" for="subTitle">短劇名稱 *</label>
+                <input type="text" id="subTitle" class="field-input" maxlength="60" placeholder="例如：霓虹山海錄" required />
+              </div>
+              <div class="form-field">
+                <label class="field-label" for="subCreator">創作者／頻道名稱</label>
+                <input type="text" id="subCreator" class="field-input" maxlength="40" placeholder="例如：林夕 AI 工作室" />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-field">
+                <label class="field-label" for="subGenre">題材分類 *</label>
+                <select id="subGenre" class="field-input">
+                  <option value="科幻">科幻</option>
+                  <option value="古裝">古裝</option>
+                  <option value="懸疑">懸疑</option>
+                  <option value="奇幻">奇幻</option>
+                  <option value="都市愛情">都市愛情</option>
+                  <option value="末日">末日</option>
+                  <option value="微電影">微電影</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label class="field-label" for="subModel">AI 生成模型 *</label>
+                <select id="subModel" class="field-input">
+                  <option value="Sora">Sora</option>
+                  <option value="Veo">Veo</option>
+                  <option value="可靈 Kling">可靈 Kling</option>
+                  <option value="Runway">Runway</option>
+                  <option value="海螺 Hailuo">海螺 Hailuo</option>
+                  <option value="Luma">Luma</option>
+                  <option value="混合 AI 工具">混合 AI 工具</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label class="field-label" for="subPoster">海報圖片網址（選填，若留空將自動套用封面或 YouTube 縮圖）</label>
+              <input type="url" id="subPoster" class="field-input" placeholder="https://..." />
+            </div>
+
+            <div class="form-field">
+              <label class="field-label" for="subDesc">劇情簡介</label>
+              <textarea id="subDesc" class="field-input field-textarea" rows="3" maxlength="240" placeholder="簡短介紹這部 AI 短劇的世界觀與看點..."></textarea>
+            </div>
+
+            <div class="episodes-editor">
+              <div class="episodes-editor-head">
+                <span class="field-label">分集片源清單 *</span>
+                <button type="button" id="addEpisodeFieldBtn" class="btn-secondary btn-sm">+ 新增一集</button>
+              </div>
+              <div id="episodeFieldsList" class="episode-fields-list"></div>
+            </div>
+
+            <div class="form-submit-row">
+              <button type="submit" class="btn-primary btn-lg">儲存並立即觀看</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="bottom-nav" role="navigation" aria-label="主導覽列">
+      <button type="button" class="nav-item active" data-nav="explore" id="navExplore">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="9" rx="1.5" />
+          <rect x="14" y="3" width="7" height="5" rx="1.5" />
+          <rect x="14" y="12" width="7" height="9" rx="1.5" />
+          <rect x="3" y="16" width="7" height="5" rx="1.5" />
+        </svg>
+        <span>精選</span>
+      </button>
+      <button type="button" class="nav-item" data-nav="search" id="navSearch">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
+        <span>即時搜尋</span>
+      </button>
+      <button type="button" class="nav-item" data-nav="library" id="navLibrary">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
+        </svg>
+        <span>追劇</span>
+      </button>
+      <button type="button" class="nav-item" data-nav="submit" id="navSubmit">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 8v8M8 12h8" />
+        </svg>
+        <span>投稿</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- FULLSCREEN VERTICAL SHORT-DRAMA THEATER PLAYER -->
+  <div id="theaterOverlay" class="theater-overlay hidden" role="dialog" aria-modal="true" aria-label="直式短劇劇院播放器">
+    <div class="theater-layout">
+      <!-- Video Stage -->
+      <div class="theater-stage" id="theaterStage">
+        <!-- Top Overlay Bar -->
+        <div class="theater-top-hud" id="theaterTopHud">
+          <button type="button" id="closeTheaterBtn" class="theater-circle-btn" aria-label="返回列表">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+          </button>
+          <div class="theater-meta-top">
+            <span id="theaterSourceBadge" class="badge-adfree">100% 無廣告直連</span>
+            <span id="theaterEpisodePill" class="episode-pill">第 1 集</span>
+          </div>
+          <button type="button" id="theaterFitBtn" class="theater-pill-btn" title="切換滿版／原始比例">滿版</button>
+        </div>
+
+        <!-- Native Video Element (MP4 / HLS) -->
+        <video
+          id="nativeVideoPlayer"
+          class="theater-video fit-cover"
+          playsinline
+          webkit-playsinline
+          preload="metadata"
+        ></video>
+
+        <!-- Embedded YouTube No-Cookie Container -->
+        <div id="embedPlayerContainer" class="theater-embed hidden"></div>
+
+        <!-- Center Tap Play/Pause Indicator -->
+        <button type="button" id="centerPlayToggle" class="center-play-overlay" aria-label="播放或暫停">
+          <span class="center-play-icon hidden" id="centerPlayIcon">
+            <svg viewBox="0 0 24 24" width="38" height="38" fill="currentColor" aria-hidden="true">
+              <polygon points="6,4 20,12 6,20" />
+            </svg>
+          </span>
+        </button>
+
+        <!-- Next Episode Countdown Toast -->
+        <div id="nextEpisodeBanner" class="next-ep-banner hidden">
+          <span id="nextEpText">即將播放下一集...</span>
+          <div class="next-ep-actions">
+            <button type="button" id="cancelAutoNextBtn" class="btn-ghost-xs">取消</button>
+            <button type="button" id="playNextNowBtn" class="btn-primary-xs">立即播放</button>
+          </div>
+        </div>
+
+        <!-- Right-side Vertical Action Rail -->
+        <div class="theater-rail" id="theaterRail">
+          <button type="button" id="theaterFavBtn" class="rail-btn" aria-label="收藏追劇">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
+            </svg>
+            <span id="theaterFavLabel">收藏</span>
+          </button>
+
+          <button type="button" id="openEpisodesDrawerBtn" class="rail-btn" aria-label="開啟選集列表">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h10" />
+            </svg>
+            <span>選集</span>
+          </button>
+
+          <button type="button" id="theaterSpeedBtn" class="rail-btn" aria-label="調整播放倍速">
+            <span class="rail-mono" id="theaterSpeedValue">1.0x</span>
+            <span>倍速</span>
+          </button>
+
+          <button type="button" id="theaterAutoNextBtn" class="rail-btn active" aria-label="切換自動連播">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <polygon points="5,4 15,12 5,20" />
+              <line x1="19" y1="5" x2="19" y2="19" />
+            </svg>
+            <span id="theaterAutoNextLabel">連播開</span>
+          </button>
+
+          <button type="button" id="prevEpisodeBtn" class="rail-btn" aria-label="上一集">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M18 15l-6-6-6 6" />
+            </svg>
+            <span>上集</span>
+          </button>
+
+          <button type="button" id="nextEpisodeBtn" class="rail-btn" aria-label="下一集">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+            <span>下集</span>
+          </button>
+        </div>
+
+        <!-- Bottom Info & Scrubber HUD -->
+        <div class="theater-bottom-hud" id="theaterBottomHud">
+          <div class="theater-info">
+            <h2 id="theaterTitle" class="theater-title"></h2>
+            <p id="theaterSubline" class="theater-subline"></p>
+            <p id="theaterDesc" class="theater-desc"></p>
+          </div>
+
+          <div class="scrubber-wrap" id="nativeScrubberWrap">
+            <span class="time-code" id="currentTimeLabel">00:00</span>
+            <input type="range" id="seekSlider" class="seek-slider" min="0" max="100" step="0.1" value="0" aria-label="播放進度條" />
+            <span class="time-code" id="durationLabel">00:00</span>
+          </div>
+          <p class="swipe-hint" id="swipeHint">上下滑動或按鍵盤 ↑ ↓ 切換集數</p>
+        </div>
+      </div>
+
+      <!-- Desktop Side Episode Panel / Mobile Bottom Sheet Drawer -->
+      <aside id="episodesDrawer" class="episodes-drawer" aria-label="分集列表">
+        <div class="drawer-header">
+          <div>
+            <h3 id="drawerDramaTitle" class="drawer-title">選集列表</h3>
+            <span id="drawerEpisodeCount" class="drawer-subtitle"></span>
+          </div>
+          <button type="button" id="closeDrawerBtn" class="icon-btn" aria-label="關閉選集抽屜">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div id="drawerEpisodesList" class="drawer-episodes-list"></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- SETTINGS & PWA INSTALL GUIDE MODAL -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="settingsModalTitle" class="modal-title">設定與免費進階選項</h3>
+        <button type="button" id="closeSettingsBtn" class="icon-btn" aria-label="關閉設定">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-block">
+          <h4 class="settings-label">手機安裝成 PWA App</h4>
+          <p class="settings-desc">
+            <strong>iOS Safari</strong>：點擊底部「分享」圖示 → 選擇「加入主畫面」。<br />
+            <strong>Android Chrome</strong>：點擊右上角選單或頂部「安裝 App」按鈕即可全螢幕使用。
+          </p>
+          <button type="button" id="modalInstallBtn" class="btn-secondary btn-sm hidden">立即安裝至主畫面</button>
+        </div>
+
+        <div class="settings-block">
+          <h4 class="settings-label">選配：自訂 YouTube Data API v3 金鑰（完全免費）</h4>
+          <p class="settings-desc">
+            本站預設透過公開免費節點與 Archive.org 搜尋。若希望獲得更穩定的即時 YouTube AI 短劇搜尋，可填入您個人的免費 YouTube API Key（僅保存在您的本機瀏覽器，絕不傳送給第三方）。
+          </p>
+          <div class="inline-field-row">
+            <input type="password" id="ytApiKeyInput" class="field-input" placeholder="AIzaSy...（留空使用免金鑰模式）" autocomplete="off" />
+            <button type="button" id="saveSettingsBtn" class="btn-primary btn-sm">儲存</button>
+          </div>
+        </div>
+
+        <div class="settings-block">
+          <h4 class="settings-label">本機資料管理</h4>
+          <p class="settings-desc">所有收藏、進度與投稿皆儲存在此裝置，無雲端費用。</p>
+          <button type="button" id="clearHistoryBtn" class="btn-danger-outline btn-sm">清除觀看紀錄</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
